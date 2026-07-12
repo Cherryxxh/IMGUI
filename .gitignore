@@ -1,0 +1,56 @@
+# Unity generated
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+[Uu]ser[Ss]ettings/
+
+# Visual Studio / IDE generated
+*.sln
+*.csproj
+*.unityproj
+*.booproj
+*.pidb
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+.vs/
+.vscode/
+
+# OS generated
+.DS_Store
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Unity meta files (keep these - they are important!)
+# *.meta should NOT be ignored
+
+# Tool configs
+.com-unity-codely.json
+
+# Crashlytics
+crashlytics-build.properties
+
+# Unity3D generated meta files (keep .meta files, they're important)
+*.orig
+*.tmp
+
+# Other Unity related
+*.apk
+*.aab
+*.unitypackage
+*.app
+
+# ============================================================
+# Keep these (do NOT ignore):
+#   Assets/
+#   Packages/
+#   ProjectSettings/
+#   .gitignore
+# ============================================================
