@@ -11,10 +11,15 @@
 3. [多选框和单选框](#3-多选框和单选框)
 4. [输入框和拖动条](#4-输入框和拖动条)
 5. [图片绘制和框](#5-图片绘制和框)
-6. [补充知识：面板管理](#6-补充知识面板管理)
-7. [补充知识：GUIStyle 详解](#7-补充知识guistyle-详解)
-8. [补充知识：GUIContent 详解](#8-补充知识guicontent-详解)
-9. [常见问题与注意事项](#9-常见问题与注意事项)
+6. [工具栏和选择网格](#6-工具栏和选择网格)
+7. [滚动列表和分组](#7-滚动列表和分组)
+8. [窗口](#8-窗口)
+9. [自定义皮肤](#9-自定义皮肤)
+10. [自动布局 GUILayout](#10-自动布局-guilayout)
+11. [补充知识：面板管理](#11-补充知识面板管理)
+12. [补充知识：GUIStyle 详解](#12-补充知识guistyle-详解)
+13. [补充知识：GUIContent 详解](#13-补充知识guicontent-详解)
+14. [常见问题与注意事项](#14-常见问题与注意事项)
 
 ---
 
@@ -374,9 +379,521 @@ GUI.EndGroup();
 
 ---
 
-## 6. 补充知识：面板管理
+## 6. 工具栏和选择网格
 
-### 6.1 面板显隐的三种方法
+### 6.1 工具栏 Toolbar
+
+`GUI.Toolbar` 是一组互斥按钮的集合，点击任意一个自动选中，**返回选中项的索引**（从 0 开始）：
+
+```csharp
+private int toolbarIndex = 0;
+private string[] toolbarInfos = new string[] { "强化", "进阶", "幻化" };
+
+private void OnGUI()
+{
+    toolbarIndex = GUI.Toolbar(
+        new Rect(0, 0, 200, 30),  // 位置和尺寸
+        toolbarIndex,              // 当前选中的索引
+        toolbarInfos               // 各选项的文字数组
+    );
+
+    // 根据索引执行不同逻辑
+    switch (toolbarIndex)
+    {
+        case 0:
+            // "强化" 被选中 → 显示强化面板
+            break;
+        case 1:
+            // "进阶" 被选中 → 显示进阶面板
+            break;
+        case 2:
+            // "幻化" 被选中 → 显示幻化面板
+            break;
+    }
+}
+```
+
+### 6.2 选择网格 SelectionGrid
+
+`GUI.SelectionGrid` 是 Toolbar 的**多行版本**，多了一个参数 `xCount` 控制**每行最多几个按钮**：
+
+```csharp
+private int selGridIndex = 0;
+
+// xCount=1 → 竖排，每行1个按钮
+selGridIndex = GUI.SelectionGrid(
+    new Rect(0, 50, 200, 60),
+    selGridIndex,
+    toolbarInfos,
+    1                           // 每行最多1个 → 竖排
+);
+
+// xCount=3 → 横排，每行最多3个按钮
+selGridIndex = GUI.SelectionGrid(
+    new Rect(0, 120, 200, 60),
+    selGridIndex,
+    toolbarInfos,
+    3                           // 每行最多3个 → 横排
+);
+```
+
+### 6.3 Toolbar vs SelectionGrid vs Toggle
+
+| 控件 | 特点 | 适用场景 |
+|------|------|----------|
+| `GUI.Toggle` | 手动管理每个选项的选中状态 | 独立开关（音乐开/关） |
+| `GUI.Toolbar` | 自动互斥，只能横排 | 顶部标签页切换 |
+| `GUI.SelectionGrid` | 自动互斥，可横可竖 | 侧边栏菜单、技能选择面板 |
+
+### 6.4 实战示例：配合面板切换
+
+```csharp
+public class TestPanel : MonoBehaviour
+{
+    public Rect toolbarPos;
+    public Rect selGridPos;
+    public string[] strs = new string[] { "装备", "进阶", "幻化" };
+    private int nowSelIndex = 0;
+    public Rect labelPos;
+
+    private void OnGUI()
+    {
+        // 上面一行 Toolbar（横排）
+        nowSelIndex = GUI.Toolbar(toolbarPos, nowSelIndex, strs);
+
+        // 左边一列 SelectionGrid（竖排）
+        nowSelIndex = GUI.SelectionGrid(selGridPos, nowSelIndex, strs, 1);
+
+        // 根据选中项切换内容
+        switch (nowSelIndex)
+        {
+            case 0:
+                GUI.Label(labelPos, "装备信息");
+                break;
+            case 1:
+                GUI.Label(labelPos, "进阶信息");
+                break;
+            case 2:
+                GUI.Label(labelPos, "幻化信息");
+                break;
+        }
+    }
+}
+```
+
+> **注意**：Toolbar 和 SelectionGrid 共享同一个 `nowSelIndex`，所以点工具栏和点网格会**同步更新**选中状态。
+
+---
+
+## 7. 滚动列表和分组
+
+### 7.1 分组 BeginGroup / EndGroup
+
+用于批量控制一组控件的位置。可以把一组控件"打包"，统一偏移：
+
+```csharp
+public Rect groupPos;  // 比如 (300, 200, 200, 100)
+
+private void OnGUI()
+{
+    // BeginGroup 之后，内部所有控件的坐标都以 groupPos 的左上角为原点
+    GUI.BeginGroup(groupPos);
+
+    // 这里 (0, 0) 实际在屏幕上的 (300, 200)
+    GUI.Button(new Rect(0, 0, 100, 50), "测试按钮");
+    GUI.Label(new Rect(0, 60, 100, 20), "Label信息");
+
+    GUI.EndGroup();
+}
+```
+
+**核心理解**：
+- `BeginGroup` ≠ "创建一块区域来裁剪绘制" — 它只做**坐标偏移**
+- 超出 Group 范围的控件**仍然会被绘制**（不会自动裁剪）
+- Group 可以嵌套
+
+**典型用途**：移动整个面板时，只需修改 `groupPos` 的 x/y，内部所有控件自动跟随。
+
+### 7.2 滚动列表 BeginScrollView / EndScrollView
+
+当内容超出可视区域时，提供滚动功能：
+
+```csharp
+public Rect scPos;      // 可见区域（窗口大小），比如 (0, 0, 200, 120)
+public Rect showPos;    // 内容总区域（大于可见区域才会出现滚动条）
+private Vector2 nowPos; // 当前滚动位置
+
+private void OnGUI()
+{
+    nowPos = GUI.BeginScrollView(scPos, nowPos, showPos);
+
+    // 内部控件的坐标基于 showPos 的左上角
+    GUI.Toolbar(new Rect(0, 0, 300, 50), 0, strs);
+    GUI.Toolbar(new Rect(0, 60, 300, 50), 0, strs);
+    GUI.Toolbar(new Rect(0, 120, 300, 50), 0, strs);
+    GUI.Toolbar(new Rect(0, 180, 300, 50), 0, strs);
+
+    GUI.EndScrollView();
+}
+```
+
+**三个参数的含义**：
+
+```
+scPos    → 你手机上看到的屏幕（可视窗口）
+showPos  → 整个网页的总面积（内容区域，大于 scPos 时才出现滚动条）
+nowPos   → 当前手指滑到了哪里（滚动偏移量，由 BeginScrollView 返回更新）
+```
+
+### 7.3 实战：动态高度的滚动列表
+
+```csharp
+public class ScrollViewTestPanel : MonoBehaviour
+{
+    public Rect svPos;        // 可视区域
+    public Rect showPos;      // 内容区域（高度动态计算）
+    private Vector2 nowPos;   // 滚动位置
+    public string[] strs;     // 数据源
+
+    private void OnGUI()
+    {
+        // 根据数据量动态计算内容区域高度
+        showPos.height = strs.Length * 30;
+
+        nowPos = GUI.BeginScrollView(svPos, nowPos, showPos);
+
+        for (int i = 0; i < strs.Length; i++)
+        {
+            GUI.Label(new Rect(0, i * 30, 100, 30), strs[i]);
+        }
+
+        GUI.EndScrollView();
+    }
+}
+```
+
+> **关键点**：如果 `showPos.height` ≤ `svPos.height`，滚动条不会出现；只有内容大于可视区域时才能滚动。
+
+### 7.4 Group 与 ScrollView 配合使用
+
+```csharp
+// 常见组合：先分组定位，再在组内放滚动区域
+GUI.BeginGroup(new Rect(200, 150, 250, 300));
+
+nowPos = GUI.BeginScrollView(
+    new Rect(0, 0, 250, 300),  // 组内滚动视口
+    nowPos,
+    new Rect(0, 0, 230, 500)   // 内容
+);
+// ... 绘制滚动内容
+GUI.EndScrollView();
+
+GUI.EndGroup();
+```
+
+---
+
+## 8. 窗口
+
+### 8.1 普通窗口 GUI.Window
+
+创建一个可独立绘制的矩形面板，通过**委托函数**绘制其内部内容：
+
+```csharp
+private void OnGUI()
+{
+    // 参数：唯一ID, 位置与大小, 绘制函数, 标题文字
+    GUI.Window(1, new Rect(100, 100, 200, 150), DrawWindow, "测试窗口");
+    GUI.Window(2, new Rect(100, 350, 200, 150), DrawWindow, "测试窗口2");
+}
+
+// 窗口绘制函数 —— 通过 id 区分不同窗口
+private void DrawWindow(int id)
+{
+    switch (id)
+    {
+        case 1:
+            GUI.Button(new Rect(0, 30, 30, 20), "1");
+            break;
+        case 2:
+            GUI.Button(new Rect(0, 30, 30, 20), "2");
+            break;
+    }
+}
+```
+
+**窗口内控件的坐标**：原点在**窗口标题栏下方内容的左上角**，x 向右，y 向下。
+
+### 8.2 模态窗口 GUI.ModalWindow
+
+```csharp
+GUI.ModalWindow(3, new Rect(300, 100, 200, 150), DrawWindow, "模态窗口");
+```
+
+**作用**：打开后，窗口**之外的所有控件都无法被点击**，只能操作窗口内的控件。非常适合"确认退出"、"提示框"这类场景。
+
+### 8.3 拖动窗口 + GUI.DragWindow
+
+```csharp
+private Rect dragWinPos = new Rect(400, 400, 200, 150);
+
+private void OnGUI()
+{
+    // 把 Rect 赋值给 Window 的返回值，拖动后位置会更新
+    dragWinPos = GUI.Window(4, dragWinPos, DrawWindow, "拖动窗口");
+}
+
+private void DrawWindow(int id)
+{
+    // DragWindow 必须写在窗口绘制函数内部
+    // 无参重载 = 整个窗口区域都能拖动
+    GUI.DragWindow();
+
+    // 有参重载 = 只有指定 Rect 区域可拖动
+    // 这里设置只有顶部 1000x20 的标题栏区域可拖动
+    GUI.DragWindow(new Rect(0, 0, 1000, 20));
+}
+```
+
+> **重要**：`GUI.DragWindow()` **必须写在窗口绘制函数内部**才能生效。通常只让标题栏区域可拖动，避免拖按钮时误触窗口移动。
+
+### 8.4 实战：模态窗口做退出确认
+
+```csharp
+public class QuitTipPanel : MonoBehaviour
+{
+    private static QuitTipPanel instance;
+
+    public static void ShowMe() { /* 激活对象 */ }
+    public static void HideMe() { /* 隐藏对象 */ }
+
+    public Rect winPos;
+    public Rect labPos;
+    public Rect btnPos1;
+    public Rect btnPos2;
+
+    private void Awake()
+    {
+        instance = this;
+        HideMe();  // 默认隐藏
+    }
+
+    private void OnGUI()
+    {
+        // 模态窗口 —— 打开时下方按钮点不到
+        GUI.ModalWindow(1, winPos, DrawWindow, "提示");
+    }
+
+    private void DrawWindow(int id)
+    {
+        GUI.Label(labPos, "是否退出");
+
+        if (GUI.Button(btnPos1, "退出"))
+        {
+            Application.Quit();
+        }
+
+        if (GUI.Button(btnPos2, "取消"))
+        {
+            HideMe();
+            BeginPanel.ShowMe();  // 回到开始界面
+        }
+    }
+}
+```
+
+### 8.5 窗口总结
+
+| 类型 | 方法 | 使用场景 |
+|------|------|----------|
+| 普通窗口 | `GUI.Window` | 可拖动的面板、工具浮窗 |
+| 模态窗口 | `GUI.ModalWindow` | 确认对话框、警告提示（必须处理才能继续） |
+| 拖动 | `GUI.DragWindow` | 让窗口可被玩家拖动（写在窗口函数内） |
+
+---
+
+## 9. 自定义皮肤
+
+### 9.1 全局颜色控制
+
+三个静态属性用于批量改变控件颜色：
+
+```csharp
+// 全局颜色 —— 同时影响背景和文字（与下面两个相乘）
+GUI.color = Color.red;
+
+// 文字着色 —— 仅影响文字颜色
+GUI.contentColor = Color.yellow;
+
+// 背景着色 —— 仅影响背景元素颜色
+GUI.backgroundColor = Color.red;
+```
+
+**颜色计算公式**：
+
+```
+最终文字颜色 = 状态颜色 × GUI.color × GUI.contentColor
+最终背景颜色 = 状态颜色 × GUI.color × GUI.backgroundColor
+```
+
+> **注意**：设置了全局颜色后，后续所有控件都会受影响。用完记得恢复：
+> ```csharp
+> Color oldColor = GUI.color;
+> GUI.color = Color.red;
+> // ... 绘制 ...
+> GUI.color = oldColor;
+> ```
+
+### 9.2 整体皮肤 GUISkin
+
+```csharp
+public GUISkin skin;
+
+private void OnGUI()
+{
+    // 切换全局皮肤
+    GUI.skin = skin;
+    GUI.Button(new Rect(0, 0, 100, 30), "测试按钮");   // 使用 skin 的 button 风格
+    GUI.Label(new Rect(0, 50, 100, 30), "测试文本");    // 使用 skin 的 label 风格
+
+    // 恢复默认皮肤
+    GUI.skin = null;
+    GUI.Button(new Rect(0, 100, 100, 30), "默认按钮");   // 使用 Unity 默认风格
+}
+```
+
+**重要规则**：
+
+| 情况 | 结果 |
+|------|------|
+| `GUI.skin = skin` 后，不传 GUIStyle | ✅ 使用皮肤中的对应控件风格 |
+| `GUI.skin = skin` 后，传了自定义 GUIStyle | ❌ 皮肤无效，使用传入的 GUIStyle |
+
+### 9.3 创建 GUISkin 资源
+
+1. 在 Project 窗口右键 → `Create` → `GUI Skin`
+2. 选中资源，在 Inspector 中可以编辑每种控件的默认样式（Label、Button、Toggle、Box 等）
+3. 拖到脚本的 `public GUISkin skin` 字段中
+
+**GUISkin 的结构**：
+
+```
+GUISkin 资源
+├── Font               —— 默认字体
+├── Box                —— GUI.Box 的默认样式
+├── Button             —— GUI.Button 的默认样式
+├── Label              —— GUI.Label 的默认样式
+├── Toggle             —— GUI.Toggle 的默认样式
+├── Window             —— GUI.Window 的默认样式
+├── TextField          —— GUI.TextField 的默认样式
+├── HorizontalSlider   —— 水平滑块的默认样式
+├── VerticalSlider     —— 垂直滑块的默认样式
+├── HorizontalScrollbar—— 水平滚动条样式
+├── VerticalScrollbar  —— 垂直滚动条样式
+└── customStyles[]     —— 自定义命名样式数组
+```
+
+### 9.4 GUIStyle 单控件定制 vs GUISkin 全局换肤
+
+| 方式 | 粒度 | 适用场景 |
+|------|------|----------|
+| `GUIStyle` | 单个控件 | 个别按钮需要特殊外观 |
+| `GUI.color` | 影响后续所有 | 临时变色、高亮提示 |
+| `GUISkin` | 整套替换 | 整个游戏/工具统一换风格 |
+
+---
+
+## 10. 自动布局 GUILayout
+
+### 10.1 基本概念
+
+`GUILayout` 是自动布局版本的控件，**不需要手动指定 Rect 位置**，控件自动按顺序排列：
+
+```csharp
+// 固定布局（之前学的）
+GUI.Button(new Rect(0, 0, 100, 30), "按钮1");   // 必须指定位置
+GUI.Button(new Rect(0, 40, 100, 30), "按钮2");  // 必须手动算 y 偏移
+
+// 自动布局（新学）
+GUILayout.Button("按钮1");   // 自动排在下面
+GUILayout.Button("按钮2");   // 自动排在下面
+```
+
+> **注意**：GUILayout 主要用于**编辑器开发**，做游戏 UI 不太合适（性能不如 Canvas/UGUI）。
+
+### 10.2 水平/垂直排列
+
+```csharp
+// 垂直排列（从上到下）
+GUILayout.BeginVertical();
+GUILayout.Button("第一行");
+GUILayout.Button("第二行");
+GUILayout.Button("第三行");
+GUILayout.EndVertical();
+
+// 水平排列（从左到右）
+GUILayout.BeginHorizontal();
+GUILayout.Button("左");
+GUILayout.Button("中");
+GUILayout.Button("右");
+GUILayout.EndHorizontal();
+```
+
+### 10.3 配合 GUI.BeginGroup 使用
+
+```csharp
+GUI.BeginGroup(new Rect(100, 100, 200, 300));
+
+GUILayout.BeginVertical();
+GUILayout.Button("123", GUILayout.Width(200));
+GUILayout.Button("245666656565");              // 自动宽度
+GUILayout.Button("235", GUILayout.ExpandWidth(false)); // 不自动扩展
+GUILayout.EndVertical();
+
+GUI.EndGroup();
+```
+
+### 10.4 GUILayoutOption 布局选项
+
+| 选项 | 说明 |
+|------|------|
+| `GUILayout.Width(200)` | 固定宽度 200 |
+| `GUILayout.Height(100)` | 固定高度 100 |
+| `GUILayout.MinWidth(50)` | 最小宽度 50 |
+| `GUILayout.MinHeight(50)` | 最小高度 50 |
+| `GUILayout.MaxWidth(100)` | 最大宽度 100 |
+| `GUILayout.MaxHeight(100)` | 最大高度 100 |
+| `GUILayout.ExpandWidth(true)` | 允许自动扩展宽度以填充剩余空间 |
+| `GUILayout.ExpandWidth(false)` | 禁止扩展宽度 |
+| `GUILayout.ExpandHeight(true)` | 允许自动扩展高度 |
+| `GUILayout.ExpandHeight(false)` | 禁止扩展高度 |
+
+### 10.5 弹性空间 FlexibleSpace
+
+```csharp
+GUILayout.BeginHorizontal();
+
+GUILayout.Button("左对齐");
+GUILayout.FlexibleSpace();    // 弹性空间，把左右两端推开
+GUILayout.Button("右对齐");
+
+GUILayout.EndHorizontal();
+```
+
+### 10.6 GUI vs GUILayout 选择
+
+| 特性 | GUI（固定布局） | GUILayout（自动布局） |
+|------|-----------------|----------------------|
+| 位置控制 | 手动计算 Rect | 自动排列 |
+| 适用场景 | 游戏内调试 UI | 编辑器工具窗口 |
+| 灵活性 | 高，精确控制每个像素 | 中，依赖布局规则 |
+| 代码量 | 多（需要算坐标） | 少（自动排列） |
+
+---
+
+## 11. 补充知识：面板管理
+
+### 11.1 面板显隐的三种方法
 
 从课程实战代码中总结的三种面板管理方式：
 
@@ -386,7 +903,7 @@ GUI.EndGroup();
 | 控制脚本 enable | 挂载在同一个对象上，通过 `enabled` 控制脚本是否执行 | 中等复杂度 |
 | 控制对象 active | 挂载在不同对象上，通过 `SetActive()` 控制对象显隐 | 多面板大型界面 |
 
-### 6.2 面板间通信的标准模式
+### 11.2 面板间通信的标准模式
 
 使用**静态变量和静态方法**实现面板间互调：
 
@@ -424,13 +941,13 @@ public class MyPanel : MonoBehaviour
 
 ---
 
-## 7. 补充知识：GUIStyle 详解
+## 12. 补充知识：GUIStyle 详解
 
-### 7.1 什么是 GUIStyle
+### 12.1 什么是 GUIStyle
 
 `GUIStyle` 是控制 IMGUI 控件外观的类，可以自定义字体、颜色、背景、边距、对齐等属性。
 
-### 7.2 常用属性
+### 12.2 常用属性
 
 | 属性 | 说明 |
 |------|------|
@@ -448,7 +965,7 @@ public class MyPanel : MonoBehaviour
 | `wordWrap` | 是否自动换行 |
 | `richText` | 是否支持富文本标记 |
 
-### 7.3 代码中创建 GUIStyle
+### 12.3 代码中创建 GUIStyle
 
 ```csharp
 private GUIStyle myStyle;
@@ -469,7 +986,7 @@ private void OnGUI()
 
 > **注意**：避免在 `OnGUI` 中每帧 `new GUIStyle()`，应当在 `Awake`/`Start` 中初始化一次，或在首次使用时创建并缓存。
 
-### 7.4 GUI.skin 全局皮肤
+### 12.4 GUI.skin 全局皮肤
 
 Unity 默认提供了一套 GUI Skin，通过 `GUI.skin` 访问。可以创建自定义的 `GUISkin` 资源文件来全局替换样式：
 
@@ -485,9 +1002,9 @@ private void OnGUI()
 
 ---
 
-## 8. 补充知识：GUIContent 详解
+## 13. 补充知识：GUIContent 详解
 
-### 8.1 GUIContent 的作用
+### 13.1 GUIContent 的作用
 
 `GUIContent` 是对控件显示内容的封装，包含**文本**、**图片**和 **Tooltip** 三部分：
 
@@ -498,7 +1015,7 @@ GUIContent content = new GUIContent("按钮文字", texture, "这是工具提示
 GUI.Button(rect, content);
 ```
 
-### 8.2 GUIContent 常用构造
+### 13.2 GUIContent 常用构造
 
 ```csharp
 // 纯文本
@@ -519,26 +1036,26 @@ new GUIContent("文本", texture, "提示信息")
 
 ---
 
-## 9. 常见问题与注意事项
+## 14. 常见问题与注意事项
 
-### 9.1 OnGUI 性能
+### 14.1 OnGUI 性能
 
 - OnGUI **每帧可能被调用多次**（每个 Event 一次），所以不要在其中写复杂逻辑
 - 不要每帧 `new GUIStyle()`，应当缓存
 - 大量控件时应考虑使用 `GUI.changed` 来判断是否有变化再执行逻辑
 
-### 9.2 GUI 坐标系
+### 14.2 GUI 坐标系
 
 - GUI 坐标系**原点在屏幕左上角**，x 向右，y 向下
 - 与 Unity 世界坐标（y 向上）不同，需要特别留意
 
-### 9.3 控件不可见/不可交互的常见原因
+### 14.3 控件不可见/不可交互的常见原因
 
 1. **位置/尺寸为 0**：Rect 未正确设置
 2. **被其他控件遮挡**：IMGUI 的绘制顺序就是层级顺序，后绘制的在上面
 3. **GUIStyle 的 overflow/padding 过大**：导致内容被挤到不可见区域
 
-### 9.4 GUI.changed 与 GUI.enabled
+### 14.4 GUI.changed 与 GUI.enabled
 
 ```csharp
 // 检测本帧是否有 GUI 控件的值发生了变化
@@ -553,7 +1070,7 @@ GUI.Button(rect, "这个按钮不可点击");
 GUI.enabled = true;
 ```
 
-### 9.5 IMGUI vs UGUI 选择建议
+### 14.5 IMGUI vs UGUI 选择建议
 
 | 场景 | 推荐方案 |
 |------|----------|
@@ -563,7 +1080,7 @@ GUI.enabled = true;
 | 跨平台适配需求高的 UI | UGUI |
 | 快速原型验证 | IMGUI 或 UGUI 均可 |
 
-### 9.6 EditorWindow 中的 IMGUI
+### 14.6 EditorWindow 中的 IMGUI
 
 除了在 `MonoBehaviour.OnGUI` 中使用，IMGUI 更常用于编辑器扩展：
 
@@ -593,4 +1110,4 @@ public class MyToolWindow : EditorWindow
 
 ---
 
-> **文档说明**：本文档第 1-5 节的核心代码来源于 `基础控件知识点练习题代码汇总`，第 6-9 节为补充知识。建议读者先按顺序学习前 5 节的基本控件，再阅读补充内容加深理解。
+> **文档说明**：本文档第 1-10 节的核心代码来源于 `所有知识点代码` Lesson1~10，第 11-14 节为补充知识。建议读者先按顺序学习前 10 节的基本控件，再阅读补充内容加深理解。

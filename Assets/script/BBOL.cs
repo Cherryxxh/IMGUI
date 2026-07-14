@@ -43,7 +43,7 @@ public class BBOL : MonoBehaviour
         isSel = GUI.Toggle(labPos, isSel, "音乐开关");
         isSel2 = GUI.Toggle(labPos2, isSel2, "音效开关");
         
-        if(GUI.Button(btnPos, "", style))
+        if(GUI.Button(btnPos, "123123", style))
         {
             BBOL.HideMe();
             beginpanel.ShowMe();
