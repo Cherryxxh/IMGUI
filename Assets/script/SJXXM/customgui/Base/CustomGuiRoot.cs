@@ -16,10 +16,10 @@ public class CustomGuiRoot : MonoBehaviour
     }
     private void OnGUI()
     {
-        if(!Application.isPlaying)
-        {
+        //if(!Application.isPlaying)
+        //{
             allcontrols = this.GetComponentsInChildren<CustomGuicontrol>(); 
-        }
+        //}
         
         for(int i = 0; i < allcontrols.Length; i++)
         {
